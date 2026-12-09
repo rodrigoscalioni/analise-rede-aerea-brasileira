@@ -18,14 +18,30 @@ def perfil(caminho):
     except UnicodeDecodeError:
         codificacao = "cp1252"
     with caminho.open(encoding=codificacao, newline="") as arquivo:
-        dialeto = csv.Sniffer().sniff(arquivo.read(65536), delimiters=";,\t")
-        arquivo.seek(0)
-        leitor = csv.reader(arquivo, dialeto)
+        # A ANAC antecede o cabeçalho com uma linha de data de atualização.
+        # Ignorar exclusivamente o preâmbulo conhecido, preservando seu conteúdo.
+        preambulo = []
+        while True:
+            posicao = arquivo.tell()
+            linha = arquivo.readline()
+            if not linha:
+                raise ValueError("Cabeçalho ausente")
+            if not linha.strip() or normalizar(linha).startswith("ATUALIZADO EM:"):
+                preambulo.append(linha.strip())
+                continue
+            arquivo.seek(posicao)
+            break
+        amostra = arquivo.read(65536)
+        dialeto = csv.Sniffer().sniff(amostra, delimiters=";,\t")
+        arquivo.seek(posicao)
+        leitor = csv.reader(arquivo, dialeto, strict=True)
         colunas = next(leitor)
+        if len(colunas) < 2:
+            raise ValueError("Cabeçalho inválido: apenas uma coluna")
         nomes = [normalizar(c) for c in colunas]
         if len(set(nomes)) != len(nomes):
             raise ValueError("Colunas duplicadas após normalização")
-        dominios = {n: Counter() for n in nomes if n in {"NATUREZA", "GRUPO DE VOO", "TIPO DE ETAPA", "TIPO DE VOO", "ANO", "MES"}}
+        dominios = {n: Counter() for n in nomes if n in {"NATUREZA", "NATUREZA DO VOO", "GRUPO DE VOO", "TIPO DE ETAPA", "TIPO DE VOO", "ANO", "MES"}}
         vazios = Counter()
         cobertura = defaultdict(set)
         total = irregulares = 0
@@ -42,7 +58,7 @@ def perfil(caminho):
                     dominios[nome][valor] += 1
             if "ANO" in registro and "MES" in registro:
                 cobertura[registro["ANO"]].add(registro["MES"])
-        return {"codificacao": codificacao, "delimitador": dialeto.delimiter, "colunas": colunas,
+        return {"preambulo": preambulo, "codificacao": codificacao, "delimitador": dialeto.delimiter, "colunas": colunas,
                 "registros": total, "linhas_irregulares": irregulares, "vazios": dict(vazios),
                 "dominios": {n: dict(c) for n,c in dominios.items()},
                 "meses_observados": {a: sorted(m) for a,m in sorted(cobertura.items())}}
