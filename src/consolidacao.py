@@ -20,13 +20,16 @@ CAMPOS = {
     "passageiros": ("PASSAGEIROS PAGOS",),
 }
 
+def chave_campo(valor):
+    return normalizar(re.sub(r"[_()]+", " ", valor))
+
 def resolver_campos(colunas):
-    nomes = {normalizar(c): c for c in colunas}
+    nomes = {chave_campo(c): c for c in colunas}
     if len(nomes) != len(colunas):
         raise ValueError("Cabeçalho duplicado")
     resultado = {}
     for campo, alternativas in CAMPOS.items():
-        presentes = [nomes[n] for n in alternativas if n in nomes]
+        presentes = [nomes[chave_campo(n)] for n in alternativas if chave_campo(n) in nomes]
         if len(presentes) != 1:
             raise ValueError(f"Campo ausente ou ambíguo: {campo}: {presentes}")
         resultado[campo] = presentes[0]
@@ -72,6 +75,9 @@ def consolidar(caminho, diagnostico, inicio=INICIO, fim=FIM):
             dominios["tipo"][tipo] += 1
             if natureza not in {"DOMESTICO", "DOMESTICA", "INTERNACIONAL"}:
                 raise ValueError(f"Natureza desconhecida: {natureza}")
+            if not tipo:
+                totais["tipo_ausente"] += 1
+                continue
             if tipo not in {"REGULAR", "REGULARES", "NAO REGULAR", "NAO REGULARES", "IMPRODUTIVO", "IMPRODUTIVA", "IMPRODUTIVOS", "IMPRODUTIVAS"}:
                 raise ValueError(f"Tipo desconhecido: {tipo}")
             if natureza not in {"DOMESTICO", "DOMESTICA"} or tipo not in {"REGULAR", "REGULARES"}:
@@ -84,7 +90,23 @@ def consolidar(caminho, diagnostico, inicio=INICIO, fim=FIM):
                     continue
                 if etapa not in {"BASICA", "BASICO", "ETAPA BASICA"}:
                     raise ValueError(f"Etapa desconhecida: {etapa}")
-            cobertura[ano].add(mes)
+            # Sem decolagens informadas, não há evidência de ligação direta.
+            # Não afirmar que todo registro desse grupo seja etapa combinada.
+            if not r["operacoes"]:
+                totais["decolagens_ausentes"] += 1
+                if r["passageiros"]:
+                    totais["passageiros_em_registros_sem_decolagens"] += inteiro(r["passageiros"])
+                continue
+            ops = inteiro(r["operacoes"])
+            if not ops:
+                totais["sem_decolagens"] += 1
+                if r["passageiros"]:
+                    totais["passageiros_em_registros_sem_decolagens"] += inteiro(r["passageiros"])
+                continue
+            if not r["passageiros"]:
+                totais["passageiros_ausentes"] += 1
+                totais["operacoes_com_passageiros_ausentes"] += ops
+                continue
             if any(normalizar(r[p]) not in {"BRASIL", "BRAZIL", "BRA", "BR"} for p in ("pais_origem", "pais_destino")):
                 raise ValueError("Natureza doméstica incompatível com país da etapa")
             origem, destino = r["origem"].upper(), r["destino"].upper()
@@ -93,12 +115,7 @@ def consolidar(caminho, diagnostico, inicio=INICIO, fim=FIM):
             if origem == destino:
                 totais["mesmo_aeroporto"] += 1
                 continue
-            ops, pax = inteiro(r["operacoes"]), inteiro(r["passageiros"])
-            if not ops:
-                if pax:
-                    raise ValueError("Passageiros positivos sem decolagens")
-                totais["sem_decolagens"] += 1
-                continue
+            pax = inteiro(r["passageiros"])
             if not pax:
                 totais["sem_passageiros_pagos"] += 1
                 totais["operacoes_sem_passageiros_pagos"] += ops
@@ -106,6 +123,7 @@ def consolidar(caminho, diagnostico, inicio=INICIO, fim=FIM):
             valores = rotas[(ano, mes, origem, destino)]
             valores[0] += ops
             valores[1] += pax
+            cobertura[ano].add(mes)
             totais["selecionadas"] += 1
             totais["operacoes"] += ops
             totais["passageiros_pagos"] += pax
@@ -114,7 +132,7 @@ def consolidar(caminho, diagnostico, inicio=INICIO, fim=FIM):
         raise ValueError(f"Cobertura mensal incompleta: {faltantes}")
     if totais["lidas"] != diagnostico["registros"]:
         raise ValueError("Contagem de registros diverge do diagnóstico")
-    categorias = ("fora_periodo","fora_escopo_operacional","etapa_combinada","mesmo_aeroporto","sem_decolagens","sem_passageiros_pagos","selecionadas")
+    categorias = ("fora_periodo","fora_escopo_operacional","tipo_ausente","etapa_combinada","mesmo_aeroporto","decolagens_ausentes","sem_decolagens","passageiros_ausentes","sem_passageiros_pagos","selecionadas")
     if sum(totais[k] for k in categorias) != totais["lidas"]:
         raise ValueError("Reconciliação das linhas falhou")
     if sum(v[0] for v in rotas.values()) != totais["operacoes"] or sum(v[1] for v in rotas.values()) != totais["passageiros_pagos"]:
