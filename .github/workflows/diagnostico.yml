@@ -29,11 +29,12 @@ jobs:
       - run: python -m src.perfil
       - run: python -m src.consolidacao
       - run: python -m src.exploracao
+      - run: python -m src.comunidades
       - name: Exibir diagnóstico agregado
         if: always()
         run: |
           for arquivo in reports/*.json; do
-            if [ -f "$arquivo" ]; then cat "$arquivo"; fi
+            if [ -f "$arquivo" ] && [ "$arquivo" != "reports/comunidades.json" ]; then cat "$arquivo"; fi
           done
       - uses: actions/upload-artifact@v4
         if: always()
