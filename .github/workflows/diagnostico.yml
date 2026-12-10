@@ -9,7 +9,7 @@ permissions:
 jobs:
   diagnostico:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -17,6 +17,14 @@ jobs:
           python-version: '3.12'
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
+      - name: Reaproveitar cópias locais verificáveis
+        uses: actions/cache@v4
+        with:
+          path: |
+            data/raw/*.csv
+            reports/fontes.json
+          key: anac-publica-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: anac-publica-${{ runner.os }}-
       - run: python -m src.coleta
       - run: python -m src.perfil
       - name: Exibir diagnóstico agregado
