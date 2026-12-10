@@ -27,6 +27,7 @@ jobs:
           restore-keys: anac-publica-${{ runner.os }}-
       - run: python -m src.coleta
       - run: python -m src.perfil
+      - run: python -m src.consolidacao
       - name: Exibir diagnóstico agregado
         if: always()
         run: |
@@ -37,6 +38,8 @@ jobs:
         if: always()
         with:
           name: diagnostico-anac
-          path: reports/*.json
+          path: |
+            reports/*.json
+            data/processed/rotas_mensais.csv
           if-no-files-found: warn
           retention-days: 7
