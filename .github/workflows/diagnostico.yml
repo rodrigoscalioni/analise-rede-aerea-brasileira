@@ -28,6 +28,7 @@ jobs:
       - run: python -m src.coleta
       - run: python -m src.perfil
       - run: python -m src.consolidacao
+      - run: python -m src.exploracao
       - name: Exibir diagnóstico agregado
         if: always()
         run: |
