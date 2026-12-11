@@ -45,11 +45,16 @@ def particionar(g, semente, resolucao):
     # Isolados não têm comunidade inferível pelas conexões.
     if not g.number_of_edges():
         return {}, None
+    # Ordem canônica evita dependência da inserção de nós e arestas.
+    ordenado = nx.Graph()
+    ordenado.add_nodes_from(sorted(g))
+    for a, b in sorted(tuple(sorted((a, b))) for a, b in g.edges()):
+        ordenado.add_edge(a, b, **g[a][b])
     partes = nx.community.louvain_communities(
-        g, weight="passageiros", resolution=resolucao, seed=semente)
+        ordenado, weight="passageiros", resolution=resolucao, seed=semente)
     partes = sorted(partes, key=lambda c: (-len(c), sorted(c)))
     rotulos = {no: i for i, parte in enumerate(partes) for no in parte}
-    q = nx.community.modularity(g, partes, weight="passageiros", resolution=resolucao)
+    q = nx.community.modularity(ordenado, partes, weight="passageiros", resolution=resolucao)
     return rotulos, q
 
 def analisar(grafo, limite):
