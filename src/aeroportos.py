@@ -13,6 +13,16 @@ REGIOES = {uf: regiao for regiao, ufs in {
     "Centro-Oeste": "DF GO MT MS", "Sudeste": "ES MG RJ SP", "Sul": "PR RS SC",
 }.items() for uf in ufs.split()}
 
+NOMES_UF = dict(zip(
+    ("AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO").split(),
+    ("Acre|Alagoas|Amapá|Amazonas|Bahia|Ceará|Distrito Federal|Espírito Santo|Goiás|Maranhão|Mato Grosso|Mato Grosso do Sul|Minas Gerais|Pará|Paraíba|Paraná|Pernambuco|Piauí|Rio de Janeiro|Rio Grande do Norte|Rio Grande do Sul|Rondônia|Roraima|Santa Catarina|São Paulo|Sergipe|Tocantins").split("|")
+))
+UF_POR_NOME = {normalizar(nome): uf for uf, nome in NOMES_UF.items()}
+
+def normalizar_uf(valor):
+    chave = normalizar(valor)
+    return chave if chave in REGIOES else UF_POR_NOME.get(chave)
+
 def ler(caminho, perfil):
     with caminho.open(encoding=perfil["codificacao"], newline="") as arquivo:
         for _ in perfil["preambulo"]:
@@ -60,11 +70,13 @@ def conciliar(codigo, observacoes, cadastro):
     uf = next(iter(ufs)) if len(ufs) == 1 and ufs <= REGIOES.keys() else None
     regiao = REGIOES.get(uf)
     divergencia_regiao = bool(regiao and any(r and r != normalizar(regiao) for _,_,r in observacoes))
-    divergencia_cadastro = bool(uf and atual.get("UF") and atual["UF"].upper() != uf)
+    uf_cadastro = normalizar_uf(atual.get("UF", ""))
+    divergencia_cadastro = bool(uf and uf_cadastro and uf_cadastro != uf)
     nome = nomes[0] if len(nomes) == 1 else None
     return {"codigo":codigo, "nome_historico":nome, "nomes_observados":nomes,
             "ufs_observadas":sorted(ufs), "uf_historica":uf, "regiao":None if divergencia_regiao else regiao,
             "divergencia_regiao":divergencia_regiao, "divergencia_cadastro":divergencia_cadastro,
+            "uf_cadastro_normalizada":uf_cadastro, "uf_cadastro_original":atual.get("UF") or None,
             "correspondencias_cadastro":len(correspondencias),
             "municipio_cadastro_atual":atual.get("MUNICIPIO") or None}
 
@@ -100,6 +112,7 @@ def main():
             "cadastro_ambiguo":sum(v["correspondencias_cadastro"]>1 for v in meta.values()),
             "sem_regiao_validada":sum(v["regiao"] is None for v in meta.values()),
             "divergencias_cadastro":sum(v["divergencia_cadastro"] for v in meta.values()),
+            "cadastro_uf_nao_reconhecida":sum(v["correspondencias_cadastro"]==1 and v["uf_cadastro_normalizada"] is None for v in meta.values()),
             "multiplos_nomes":sum(len(v["nomes_observados"])>1 for v in meta.values()),
             "comparacao_regional":{str(l):comparar(g,meta,l) for l in (1,12,52,365)}}
     resultado = {"anos":relatorio,"codigos_com_mais_de_uma_uf_no_periodo":sum(len(v)>1 for v in por_codigo.values()),
