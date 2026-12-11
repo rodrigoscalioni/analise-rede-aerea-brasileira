@@ -34,6 +34,7 @@ jobs:
       - run: python -m src.comunidades
       - run: python -m src.aeroportos
       - run: python -m src.auditoria_escopo
+      - run: python -m src.exportar_visualizacoes
       - name: Exibir diagnóstico agregado
         if: always()
         run: |
@@ -48,5 +49,6 @@ jobs:
             reports/*.json
             data/processed/rotas_mensais.csv
             data/processed/aeroportos_historicos.json
+            data/processed/visualizacoes/*.html
           if-no-files-found: warn
           retention-days: 7
