@@ -30,6 +30,7 @@ jobs:
       - run: python -m src.consolidacao
       - run: python -m src.exploracao
       - run: python -m src.comunidades
+      - run: python -m src.aeroportos
       - name: Exibir diagnóstico agregado
         if: always()
         run: |
@@ -43,5 +44,6 @@ jobs:
           path: |
             reports/*.json
             data/processed/rotas_mensais.csv
+            data/processed/aeroportos_historicos.json
           if-no-files-found: warn
           retention-days: 7
