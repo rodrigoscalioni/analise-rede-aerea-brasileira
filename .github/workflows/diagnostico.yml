@@ -33,6 +33,7 @@ jobs:
       - run: python -m src.exploracao
       - run: python -m src.comunidades
       - run: python -m src.aeroportos
+      - run: python -m src.auditoria_escopo
       - name: Exibir diagnóstico agregado
         if: always()
         run: |
