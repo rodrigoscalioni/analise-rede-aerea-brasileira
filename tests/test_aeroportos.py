@@ -30,3 +30,15 @@ def test_comparacao_regional():
     assert r["aeroportos_agrupados"] == 4
     assert r["com_regiao_validada"] == 4
     assert r["ari_com_regioes"] == 1
+
+def test_normaliza_nome_completo_do_estado():
+    cadastro = indexar_cadastro([{"CODIGO OACI":"SAAA","UF":"São Paulo"}])
+    r = conciliar("SAAA",Counter({("Nome","SP","SUDESTE"):1}),cadastro)
+    assert r["uf_cadastro_normalizada"] == "SP"
+    assert not r["divergencia_cadastro"]
+
+def test_uf_desconhecida_nao_e_conflito_confirmado():
+    cadastro = indexar_cadastro([{"CODIGO OACI":"SAAA","UF":"indeterminado"}])
+    r = conciliar("SAAA",Counter({("Nome","SP","SUDESTE"):1}),cadastro)
+    assert r["uf_cadastro_normalizada"] is None
+    assert not r["divergencia_cadastro"]
